@@ -92,7 +92,10 @@ function segsIntersect(a, b, c, d) {
 
 // Triangulates a polygon (outer ring + hole rings). -> { pts: [[x,z]...], tris: [[i,j,k]...] } with
 // every triangle wound like a positive-area ring (counter-clockwise in x/z maths orientation).
-export function triangulate(outer, holes = []) {
+// improve (default): Delaunay edge flips after the ear clipping, so long outlines don't come out as
+// fans of slivers. Outline edges and points never change, but the inner diagonals do: callers that
+// put a non-planar surface on the result (heights per vertex) pass { improve: false }.
+export function triangulate(outer, holes = [], { improve = true } = {}) {
   let ring = outer.slice();
   if (signedArea(ring) < 0) ring.reverse();
   const pts = ring.map((p) => [p[0], p[1]]);
@@ -165,7 +168,51 @@ export function triangulate(outer, holes = []) {
     }
   }
   if (idx.length === 3 && cross(pts[idx[0]], pts[idx[1]], pts[idx[2]]) > 1e-9) tris.push([idx[0], idx[1], idx[2]]);
-  return { pts, tris };
+  return { pts, tris: improve ? delaunayFlip(pts, tris) : tris };
+}
+
+// > 0 when d is strictly inside the circumcircle of the counter-clockwise triangle a, b, c
+function inCircle(a, b, c, d) {
+  const ax = a[0] - d[0], az = a[1] - d[1], bx = b[0] - d[0], bz = b[1] - d[1], cx = c[0] - d[0], cz = c[1] - d[1];
+  const a2 = ax * ax + az * az, b2 = bx * bx + bz * bz, c2 = cx * cx + cz * cz;
+  return ax * (bz * c2 - b2 * cz) - az * (bx * c2 - b2 * cx) + a2 * (bx * cz - bz * cx);
+}
+
+// Lawson's flips: an inner edge whose opposite vertex lies in the other triangle's circumcircle is
+// swapped for the quad's other diagonal (when the quad is convex). Same points, same count, same area;
+// the smallest angles grow. Only edges shared by exactly two triangles move, so the outline stays.
+function delaunayFlip(pts, input) {
+  const tris = input.map((t) => t.slice());
+  const key = (i, j) => (i < j ? `${i},${j}` : `${j},${i}`);
+  const owners = new Map();
+  const link = (ti) => { for (let k = 0; k < 3; k++) { const e = key(tris[ti][k], tris[ti][(k + 1) % 3]); (owners.get(e) || owners.set(e, []).get(e)).push(ti); } };
+  const unlink = (ti) => { for (let k = 0; k < 3; k++) { const e = key(tris[ti][k], tris[ti][(k + 1) % 3]); const o = owners.get(e); o.splice(o.indexOf(ti), 1); } };
+  tris.forEach((_, ti) => link(ti));
+  const stack = [...owners.keys()];
+  let guard = tris.length * 50;
+  while (stack.length && guard-- > 0) {
+    const e = stack.pop();
+    const o = owners.get(e);
+    if (!o || o.length !== 2) continue;
+    const [t1, t2] = o;
+    // t1 = (a, b, c) with a -> b along the edge; t2 has b -> a, opposite vertex d
+    const [i, j] = e.split(',').map(Number);
+    let k1 = 0; while (!((tris[t1][k1] === i && tris[t1][(k1 + 1) % 3] === j) || (tris[t1][k1] === j && tris[t1][(k1 + 1) % 3] === i))) k1++;
+    const a = tris[t1][k1], b = tris[t1][(k1 + 1) % 3], c = tris[t1][(k1 + 2) % 3];
+    const d = tris[t2].find((v) => v !== a && v !== b);
+    if (d === undefined || d === c) continue;
+    const P = (v) => pts[v];
+    // scale-relative threshold: cocircular points (rectangles, grids) are left alone, no flip-flopping
+    const s2 = Math.max(Math.abs(P(a)[0] - P(b)[0]), Math.abs(P(a)[1] - P(b)[1]), 1e-9) ** 4;
+    if (inCircle(P(a), P(b), P(c), P(d)) <= 1e-9 * s2) continue;
+    if (cross(P(c), P(a), P(d)) <= 1e-9 || cross(P(c), P(d), P(b)) <= 1e-9) continue; // not convex
+    unlink(t1); unlink(t2);
+    tris[t1] = [c, a, d];
+    tris[t2] = [c, d, b];
+    link(t1); link(t2);
+    stack.push(key(a, c), key(a, d), key(b, d), key(b, c));
+  }
+  return tris;
 }
 
 // Sutherland-Hodgman: polygon (array of points with any extra fields interpolated by lerp) clipped

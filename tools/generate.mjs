@@ -4,6 +4,10 @@
 //        [--bps out/roms/<name>.bps | --bps none] [--blob out/roms/<name>.blob] [--preview out/preview/<name>]
 //        [--base-dir DIR (earth64-base.bps + base.json, default web/base)] [--max-surfaces N] [--tex-scale K] [--max-triangles N] [--detail N] [--detail-json '{"buildingFarLod":24}' (level.js detail.* overrides, for experiments)] [--no-fog] [--no-map] [--name TEXT] [--quiet]
 // Without --rom (or when web/base has no base patch yet) it builds and validates the blob only.
+//
+// Editable export for Blender + Fast64 (no ROM needed; web/js/n64/export, its README.md says how to use it):
+//   node tools/generate.mjs --scene out/scenes/<name> --export out/export/<name>.zip
+//        [--export-max-tris N] [--export-max-surfaces N] [--export-tiles N] [--name TEXT] [--music N]
 import fs from 'node:fs';
 import path from 'node:path';
 import { readScene } from './scene_io.mjs';
@@ -40,6 +44,33 @@ const opts = {
   objectTypes: opt('--object-types') ? opt('--object-types').split(',').map(Number) : null,
   detail: { ...(opt('--sky') ? { sky: opt('--sky') } : {}), ...(opt('--light') ? { light: opt('--light') } : {}), ...(opt('--ground-hi') ? { groundHi: opt('--ground-hi') } : {}), ...(opt('--hi-lod') ? { hiLod: Number(opt('--hi-lod')) } : {}), ...(opt('--hi-texel') ? { hiTexelM: Number(opt('--hi-texel')) } : {}), ...(flag('--photo-ground') ? { photoGround: true } : {}), ...(opt('--tex-scale') ? { photoFloor: 0.85 / Math.sqrt(Number(opt('--tex-scale'))) } : {}), ...(flag('--procedural-sky') ? { sky: 'procedural' } : {}), ...(flag('--no-trees') ? { maxTrees: 0 } : {}), ...(flag('--no-props') ? { noProps: true } : {}), ...(flag('--no-sky') ? { noSky: true } : {}), ...(flag('--no-quays') ? { noQuays: true } : {}), ...(flag('--no-street') ? { noStreet: true } : {}), ...(opt('--water-grid') ? { waterGrid: Number(opt('--water-grid')) } : {}), ...(opt('--street-skip') ? { streetSkip: opt('--street-skip') } : {}), ...(flag('--no-lamps') ? { noLamps: true } : {}), ...(opt('--prop-lod') ? { propLod: Number(opt('--prop-lod')) } : {}), ...(opt('--detail-json') ? JSON.parse(opt('--detail-json')) : {}) },
 };
+if (opt('--export')) {
+  const { exportEditable } = await import('../web/js/n64/export/index.js');
+  const num = (name) => (opt(name) != null ? Number(opt(name)) : undefined);
+  const exportOpts = {
+    log, name, music: Number(opt('--music', scene.music || 0)), detail: opts.detail,
+    maxTriangles: num('--export-max-tris'), maxSurfaces: num('--export-max-surfaces'), maxTiles: num('--export-tiles'),
+    coins: opts.coins, objects: opts.objects, objectTypes: opts.objectTypes,
+    ...(flag('--no-signs') ? { signs: null } : {}), ...(flag('--no-propkit') ? { propkit: null } : {}), ...(flag('--no-landmarks') ? { landmarks: null } : {}),
+  };
+  for (const k of ['maxTriangles', 'maxSurfaces', 'maxTiles']) if (exportOpts[k] === undefined) delete exportOpts[k];
+  const t1 = Date.now();
+  let r;
+  try {
+    r = await exportEditable(scene, exportOpts, (p) => { if (!quiet && p.message) process.stdout.write(`[${Math.round((p.fraction ?? 0) * 100)}%] ${p.message}\n`); });
+  } catch (e) {
+    console.error(`export failed: ${e.message}`);
+    process.exit(1);
+  }
+  const out = opt('--export');
+  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+  fs.writeFileSync(out, r.zip);
+  for (const [k, v] of Object.entries(r.stats)) console.log(`  ${k.padEnd(19)} ${JSON.stringify(v)}`);
+  for (const w of r.warnings) console.log(`  note: ${w}`);
+  console.log(`wrote ${out} (${(r.zip.length / 1048576).toFixed(1)} MB, folder ${r.folder}/) in ${((Date.now() - t1) / 1000).toFixed(1)} s`);
+  process.exit(0);
+}
+
 const limitsOverride = {};
 if (opt('--max-surfaces')) limitsOverride.maxSurfaces = Number(opt('--max-surfaces'));
 

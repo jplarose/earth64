@@ -121,6 +121,25 @@ building walls face outward and are closed; terrain collision equals the visible
 triangles) so Mario never floats or sinks; triangles bigger than the 0x400-unit... cells are fine but
 keep long thin triangles out (split long walls into ≤ 1000-unit pieces).
 
+## Editable export (Blender + Fast64), `web/js/n64/export/`
+
+A second output beside the ROM, needing no ROM: the level as assets for Fast64 (SM64 decomp / HackerSM64).
+`exportEditable(scene, opts)` runs the same `buildBlob` (so landmarks, signs, props and the detail fitting are
+the same) with export limits (`EXPORT_DEFAULTS`: visible triangles, collision triangles, ground tiles; no
+streaming RAM rules), the near ground only (`groundHi: 'off'`), no far ground / map / PVS. Then
+`gltf.js` writes only the nearest LOD of every chunk (chunks with `lodNear > 0` are skipped):
+
+- glTF positions = SM64 units x 0.01 (Y-up); Fast64's `blender_to_sm64_scale` 100 gives the units back.
+- UVs: `u = (s + 0.5) / width` with `s` on the 1/32-texel grid (Fast64 writes `u * width - 0.5`).
+- COLOR_0 is linear (sRGB-decoded bytes); Fast64 gamma-encodes it back. The setup script moves it into
+  Fast64's `Col` / `Alpha` corner layers.
+- collision: one mesh per `kind`, plus the death plane; markers and water boxes are glTF nodes.
+
+`level.json` carries the per-material N64 settings (combiner, layer, format, clamp / mirror, prim / env), the
+objects' decomp models / behaviours and the area settings; `fast64_setup.py` (run inside Blender) builds the
+Fast64 level from it. `tests/n64/export_blender.sh` proves the round trip: Fast64's own C export of the result
+has every vertex (position, colour, alpha, s / t) of the model bit for bit.
+
 ## Base ROM (part A), `base/`
 
 - Upstream n64decomp/sm64 at `9921382a68bb0c865e5e45eb594d9c64db59b1af`, VERSION=us, GRUCODE=f3dex2,

@@ -132,7 +132,7 @@ export function bandRoof(rings, depths, y0, slope, { maxRise = Infinity } = {}) 
   if (area > 4 && !flatTop) {
     const flat = [], hs = [];
     r.insets.forEach((ring, ri) => ring.forEach((p, j) => { flat.push(p); hs.push(hts[ri][j]); }));
-    const { pts, tris } = triangulate(r.insets[0], r.insets.slice(1));
+    const { pts, tris } = triangulate(r.insets[0], r.insets.slice(1), { improve: false }); // heights per vertex: keep its diagonals
     const hAt = (q) => { let bi = 0, bd = Infinity; flat.forEach((p, i) => { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (d < bd) { bd = d; bi = i; } }); return hs[bi]; };
     topTris = tris.map((t) => t.map((k) => [pts[k][0], y0 + hAt(pts[k]), pts[k][1]]));
   }

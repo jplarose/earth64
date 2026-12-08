@@ -34,6 +34,30 @@ Everything runs in your browser. Nothing is installed and nothing is uploaded.
 
 Use **3D preview** to look at the area before you generate it.
 
+## Edit the level in Blender (Fast64)
+
+Want to change the level instead of just playing it? Press **Export editable level for Blender +
+Fast64** (no ROM needed) and you get a `.zip` of editable assets for the usual SM64 level-making
+workflow, [Fast64](https://github.com/Fast-64/fast64) in Blender, building into
+[HackerSM64](https://github.com/HackerN64/HackerSM64) or the SM64 decomp:
+
+- `level.gltf` / `level.bin`: the meshes (one per map chunk), separate collision meshes, and empties
+  for Mario's start, coins, stars, 1-ups and water boxes;
+- `textures/*.png`: every texture, decoded from its N64 format;
+- `level.json` + `fast64_setup.py`: run the script in Blender (Scripting tab, or
+  `blender --background --python fast64_setup.py`) and it builds a ready Fast64 level: Level Root and
+  Area Root, F3D materials with the right formats and draw layers, vertex colours, collision
+  (*Ignore Render*), objects with the decomp's models and behaviours.
+
+Edit it like any Fast64 level, then use Fast64's *Export Level*. The README in the zip covers
+the limits (the level is bigger than a vanilla course: HackerSM64 `WORLD_SCALE 2`, bigger surface pools)
+and what stays out (Earth 64's streaming far LODs, sky panorama, radar and drivable cars).
+
+```sh
+node tools/generate.mjs --scene out/scenes/stephansplatz --export out/export/stephansplatz.zip \
+     [--export-max-tris 90000] [--export-max-surfaces 45000] [--export-tiles 500]
+```
+
 ## Bring your own ROM
 
 Earth 64 does not contain any part of Nintendo's game, and it can't ship it. You supply your own
@@ -91,6 +115,8 @@ modules on `file://`, so use the start scripts.
 node --test tests/geo/                      # geodata: projections, polygons, OSM parsing, scene invariants
 node tests/geo/browser_check.mjs [--real]   # the page in headless Chrome (needs Playwright + Chrome)
 node tests/n64/run_tests.mjs --rom <USA ROM> # level compiler: blob layout, collision, RAM budget
+node --test tests/n64/export.test.mjs        # editable export: ZIP, PNG, glTF units / UVs / colours, archive
+FAST64=<fast64 checkout> tests/n64/export_blender.sh  # export -> Blender + Fast64 -> C, every vertex compared
 ```
 
 The emulator tests (`tests/base`, `tests/n64/emu`, `tests/world`) play the generated ROMs in mupen64plus

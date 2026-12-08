@@ -104,6 +104,7 @@
           <button id="btn-preview" class="secondary" title="Fetch the map data and show the level in 3D">3D preview</button>
           <button id="btn-generate" class="primary">Generate ROM</button>
         </div>
+        <button id="btn-export" class="link small" title="The level as editable assets (glTF meshes, PNG textures, collision, objects) plus a script that sets it up in Blender with the Fast64 add-on, for building into HackerSM64 / the SM64 decomp. No ROM needed.">Export editable level for Blender + Fast64 (.zip)</button>
         <ol id="steps" hidden></ol>
         <div id="result" hidden>
           <div class="result-head">
@@ -114,6 +115,12 @@
           <a id="dl-bps" class="link small" download>Download the .bps patch instead</a>
           <p class="fine">Open the .z64 in any N64 emulator (Project64, simple64, RMG, ares, mupen64plus, RetroArch). Walk up to a car and press B to drive. The .bps applies to an unmodified Super Mario 64 (USA) ROM, the way romhacking.com shares hacks.</p>
           <div id="result-warning" class="warning" hidden></div>
+        </div>
+        <div id="export-result" hidden>
+          <a id="dl-export" class="secondary big-secondary" download>Download editable level (.zip)</a>
+          <p class="fine" id="export-stats"></p>
+          <p class="fine">Unzip it, then in Blender with the <a href="https://github.com/Fast-64/fast64" target="_blank" rel="noopener">Fast64</a> add-on run <code>fast64_setup.py</code> (Scripting tab). Its README.md explains editing and building the level into HackerSM64.</p>
+          <div id="export-warning" class="warning" hidden></div>
         </div>
         <div id="error" class="warning" hidden></div>
       </section>

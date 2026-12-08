@@ -129,6 +129,7 @@ kbd { background: #fff2; border-radius: 4px; padding: 0 5px; font-size: 0.9em; }
 .fine { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 .link { background: none; border: 0; color: #8fb8ff; cursor: pointer; padding: 0; text-decoration: underline; }
 .link.small { display: block; text-align: center; margin-top: 8px; font-size: 13px; }
+.link:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .go-row { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
 .primary, .secondary {
@@ -157,6 +158,8 @@ kbd { background: #fff2; border-radius: 4px; padding: 0 5px; font-size: 0.9em; }
 #steps .bar i { display: block; height: 100%; background: var(--yellow); width: 0; transition: width .2s; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+#export-result { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.secondary.big-secondary { margin-top: 4px; }
 #result { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .result-head { display: flex; gap: 10px; align-items: center; }
 .result-head span { color: var(--muted); font-size: 13px; }

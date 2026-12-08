@@ -149,6 +149,7 @@ function updateArea() {
   else warn.hidden = true;
   $('btn-generate').disabled = state.busy || side > MAX_SIDE_METERS || Math.min(sz.w, sz.h) < 20;
   $('btn-preview').disabled = $('btn-generate').disabled;
+  $('btn-export').disabled = $('btn-generate').disabled;
 }
 
 // ------------------------------------------------------------------ search (Nominatim)
@@ -396,6 +397,40 @@ $('btn-preview').addEventListener('click', async () => {
     $('preview-info').textContent = `${Math.round(sc.sizeMeters.w)} × ${Math.round(sc.sizeMeters.h)} m · ${sc.buildings.length} buildings · ${sc.roads.length} roads · ${sc.trees.length} trees · relief ${sc.meta.elevation.relief.toFixed(0)} m`;
   } catch (e) { failRunning('failed'); showError(e); } finally { setBusy(false); }
 });
+// ------------------------------------------------------------------ editable export (Blender + Fast64; no ROM needed)
+const EXPORT_STEP = { id: 'export', label: 'Building the editable level (Blender + Fast64)' };
+$('btn-export').addEventListener('click', async () => {
+  if (state.busy) return;
+  $('error').hidden = true; $('export-result').hidden = true;
+  setBusy(true);
+  initSteps([...STEPS, EXPORT_STEP]);
+  try {
+    const scene = await getScene();
+    stepUpdate('export', 0, 'starting');
+    const { exportEditable } = await import('./n64/export/index.js');
+    const name = $('opt-name').value || scene.name, music = Number($('opt-music').value) || 0;
+    const opts = { name, music, cars: $('opt-cars').checked, coins: $('opt-coins').checked };
+    const res = await exportEditable(sceneForGeneration(scene), opts, (p) => stepUpdate('export', p.fraction ?? 0.5, p.message));
+    stepUpdate('export', 1, 'done');
+    showExport(res);
+  } catch (e) {
+    failRunning('failed');
+    showError(e);
+  } finally { setBusy(false); }
+});
+
+function showExport(res) {
+  if (state.exportUrl) URL.revokeObjectURL(state.exportUrl);
+  state.exportUrl = URL.createObjectURL(new Blob([res.zip], { type: 'application/zip' }));
+  $('dl-export').href = state.exportUrl; $('dl-export').download = `${res.folder}.zip`;
+  const s = res.stats;
+  $('export-stats').textContent = [`${(res.zip.length / 1048576).toFixed(1)} MB`, `${s.meshes} meshes`, `${s.triangles} triangles`, `${s.textures} textures`, `${s.objects} objects`].join(' · ');
+  const w = $('export-warning');
+  w.hidden = !res.warnings.length; w.textContent = res.warnings.join(' ');
+  $('export-result').hidden = false;
+  $('export-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 function closePreview() { $('preview').hidden = true; }
 $('preview-close').addEventListener('click', closePreview);
 

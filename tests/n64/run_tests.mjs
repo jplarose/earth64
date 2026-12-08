@@ -85,6 +85,42 @@ await test('triangulate with a hole keeps the area', () => {
   const r2 = triangulate(L);
   assert.ok(Math.abs(r2.tris.reduce((s, t) => s + Math.abs(signedArea(t.map((i) => r2.pts[i]))), 0) - 500) < 1e-6);
 });
+await test('triangulate avoids sliver fans and keeps the outline', () => {
+  const minAngle = (r) => Math.min(...r.tris.map((t) => {
+    const [a, b, c] = t.map((i) => r.pts[i]);
+    const ang = (p, q, s) => {
+      const ux = q[0] - p[0], uz = q[1] - p[1], vx = s[0] - p[0], vz = s[1] - p[1];
+      return Math.acos(Math.max(-1, Math.min(1, (ux * vx + uz * vz) / Math.hypot(ux, uz) / Math.hypot(vx, vz))));
+    };
+    return Math.min(ang(a, b, c), ang(b, c, a), ang(c, a, b)) * 180 / Math.PI;
+  }));
+  const area = (r) => r.tris.reduce((s, t) => s + signedArea(t.map((i) => r.pts[i])), 0);
+  const edgesKept = (r, rings) => {
+    const have = new Set();
+    for (const t of r.tris) for (let k = 0; k < 3; k++) {
+      const p = r.pts[t[k]], q = r.pts[t[(k + 1) % 3]];
+      have.add(`${p}|${q}`); have.add(`${q}|${p}`);
+    }
+    return rings.every((ring) => ring.every((p, i) => have.has(`${p}|${ring[(i + 1) % ring.length]}`)));
+  };
+  // a long roof with vertices along both long sides: plain ear clipping fans it from one corner
+  const roof = [];
+  for (let x = 0; x <= 400; x += 25) roof.push([x, 0]);
+  for (let x = 400; x >= 0; x -= 25) roof.push([x, 40]);
+  const r = triangulate(roof);
+  assert.ok(minAngle(r) > 20, `min angle ${minAngle(r).toFixed(1)}`);
+  assert.ok(Math.abs(area(r) - 16000) < 1e-6, `area ${area(r)}`);
+  assert.ok(edgesKept(r, [roof]), 'outline edges kept');
+  for (const t of r.tris) assert.ok(signedArea(t.map((i) => r.pts[i])) > 0, 'ccw');
+  // the same with a courtyard
+  const hole = [[150, 10], [150, 30], [250, 30], [250, 10]];
+  const rh = triangulate(roof, [hole]);
+  assert.ok(Math.abs(area(rh) - (16000 - 2000)) < 1e-6, `area ${area(rh)}`);
+  assert.ok(edgesKept(rh, [roof, hole.slice().reverse()]), 'hole edges kept');
+  for (const t of rh.tris) assert.ok(signedArea(t.map((i) => rh.pts[i])) > 0, 'ccw');
+  // opting out (non-planar callers) keeps plain ear clipping
+  assert.ok(minAngle(triangulate(roof, [], { improve: false })) < minAngle(r));
+});
 await test('simplify + clip', () => {
   const ring = []; for (let i = 0; i < 100; i++) ring.push([Math.cos(i / 100 * Math.PI * 2) * 50 + (i % 2) * 0.01, Math.sin(i / 100 * Math.PI * 2) * 50]);
   assert.ok(simplifyRing(ring, 1).length < 30);
